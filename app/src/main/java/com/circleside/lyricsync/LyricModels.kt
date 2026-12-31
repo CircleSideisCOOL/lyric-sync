@@ -13,8 +13,20 @@ data class LyricLine(
 )
 
 object LyricExporter {
-    fun clampGaps(lines: List<LyricLine>, maxWordMs: Long = 1500L) {
-        val all = lines.flatMap { it.words }
+    fun shiftAll(lines: List<LyricLine>, deltaMs: Long) {
+        lines.forEach { line ->
+            line.words.forEach { w ->
+                w.beginMs = w.beginMs?.let { maxOf(0L, it + deltaMs) }
+                w.endMs = w.endMs?.let { maxOf(0L, it + deltaMs) }
+            }
+        }
+    }
+
+    private fun buildClamped(lines: List<LyricLine>, maxWordMs: Long): List<LyricLine> {
+        val copy = lines.map { line ->
+            LyricLine(line.words.map { it.copy() }.toMutableList())
+        }
+        val all = copy.flatMap { it.words }
         for (i in all.indices) {
             val w = all[i]
             val start = w.beginMs ?: continue
@@ -25,6 +37,7 @@ object LyricExporter {
                 w.endMs = maxOf(start + 50L, nextStart - 20L)
             }
         }
+        return copy
     }
 
     private fun fmtTtml(ms: Long): String {
@@ -41,14 +54,14 @@ object LyricExporter {
         return String.format(Locale.US, "%02d:%02d.%02d", min, sec, cs)
     }
 
-    fun toTtml(lines: List<LyricLine>, maxWordMs: Long = 1500L): String {
-        clampGaps(lines, maxWordMs)
+    fun toTtml(lines: List<LyricLine>, maxWordMs: Long = 1400L): String {
+        val clamped = buildClamped(lines, maxWordMs)
         val sb = StringBuilder()
         sb.appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
         sb.appendLine("""<tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Word">""")
         sb.appendLine("  <body>")
         sb.appendLine("    <div>")
-        lines.forEach { line ->
+        clamped.forEach { line ->
             val synced = line.words.filter { it.beginMs != null && it.endMs != null }
             if (synced.isEmpty()) return@forEach
             val lStart = fmtTtml(synced.first().beginMs!!)
@@ -66,10 +79,10 @@ object LyricExporter {
         return sb.toString()
     }
 
-    fun toEnhancedLrc(lines: List<LyricLine>, maxWordMs: Long = 1500L): String {
-        clampGaps(lines, maxWordMs)
+    fun toEnhancedLrc(lines: List<LyricLine>, maxWordMs: Long = 1400L): String {
+        val clamped = buildClamped(lines, maxWordMs)
         val sb = StringBuilder()
-        lines.forEach { line ->
+        clamped.forEach { line ->
             val synced = line.words.filter { it.beginMs != null }
             if (synced.isEmpty()) return@forEach
             sb.append("[${fmtLrc(synced.first().beginMs!!)}]")
