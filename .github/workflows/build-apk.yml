@@ -17,6 +17,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Clone whisper.cpp
+        run: |
+          mkdir -p app/src/main/cpp
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git app/src/main/cpp/whisper.cpp
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -28,5 +33,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LyricSyncer-debug
+          name: LyricSyncer-Auto-debug
           path: app/build/outputs/apk/debug/app-debug.apk
